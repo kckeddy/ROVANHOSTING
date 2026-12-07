@@ -1,0 +1,5 @@
+{
+  "name": "Rovan Hosting",
+  "description": "Personal website and application hosting control panel for deploying, editing, and running static sites, Node.js apps, and Git repositories from one dashboard.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,440 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized single-administrator profile marker for ROVAN Hosting.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Website": {
+      "title": "Website",
+      "description": "Hosted website or dynamic application metadata, runtime config, SEO, and branding preference.",
+      "type": "object",
+      "properties": {
+        "legacyId": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["upload", "git", "template"]
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "runtime": {
+          "type": "string",
+          "enum": ["static", "node", "python"]
+        },
+        "deploymentTarget": {
+          "type": "string",
+          "enum": ["local-sandbox", "firebase-hosting", "cloud-run"]
+        },
+        "entry": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "staticDir": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "deployPath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "storageUri": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["running", "stopped", "deploying", "error"]
+        },
+        "envVars": {
+          "type": "object",
+          "description": "Key-value runtime environment variables for the application."
+        },
+        "autoStart": {
+          "type": "boolean"
+        },
+        "publicIndexable": {
+          "type": "boolean"
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "poweredByRovan": {
+          "type": "boolean"
+        },
+        "maxInstances": {
+          "type": "number"
+        },
+        "cpuLimit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "memoryLimit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "restartCount": {
+          "type": "number"
+        },
+        "lastDeployedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastError": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "slug",
+        "source",
+        "runtime",
+        "deploymentTarget",
+        "status",
+        "poweredByRovan",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Deployment": {
+      "title": "Deployment",
+      "description": "Immutable/terminal-locked deployment history record for a hosted website.",
+      "type": "object",
+      "properties": {
+        "legacyId": {
+          "type": "number"
+        },
+        "websiteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["deploying", "success", "error"]
+        },
+        "runtime": {
+          "type": "string",
+          "enum": ["static", "node", "python"]
+        },
+        "entry": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "storageUri": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "websiteId",
+        "slug",
+        "source",
+        "status",
+        "runtime",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DomainMapping": {
+      "title": "DomainMapping",
+      "description": "Custom domain and ROVAN subdomain mapping with DNS verification metadata.",
+      "type": "object",
+      "properties": {
+        "websiteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 253
+        },
+        "domainType": {
+          "type": "string",
+          "enum": ["custom", "rovan-subdomain"]
+        },
+        "sslEnabled": {
+          "type": "boolean"
+        },
+        "verificationToken": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastCheckMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "routingProvider": {
+          "type": "string",
+          "enum": ["firebase-hosting", "cloud-run", "cloudflare-proxy", "origin-host"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "websiteId",
+        "domain",
+        "domainType",
+        "sslEnabled",
+        "verificationToken",
+        "verified",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OperationalSettings": {
+      "title": "OperationalSettings",
+      "description": "Platform-wide cost optimization, domain root, and deployment guardrail configuration.",
+      "type": "object",
+      "properties": {
+        "rovanRootDomain": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "gcpProjectId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gcsBucket": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gcpRegion": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerRuntimeServiceAccount": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "maxUploadMb": {
+          "type": "number"
+        },
+        "maxConcurrentDeploys": {
+          "type": "number"
+        },
+        "defaultMaxInstances": {
+          "type": "number"
+        },
+        "defaultCpuLimit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "defaultMemoryLimit": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "logRetentionDays": {
+          "type": "number"
+        },
+        "storageLifecycleDays": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "maxUploadMb",
+        "maxConcurrentDeploys",
+        "defaultMaxInstances",
+        "logRetentionDays",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupRecord": {
+      "title": "BackupRecord",
+      "description": "Point-in-time metadata and configuration backup snapshot.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "websiteCount": {
+          "type": "number"
+        },
+        "domainCount": {
+          "type": "number"
+        },
+        "deploymentCount": {
+          "type": "number"
+        },
+        "storageUri": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "snapshotData": {
+          "type": "object",
+          "description": "Structured metadata snapshot map for disaster restore."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "label",
+        "websiteCount",
+        "domainCount",
+        "deploymentCount",
+        "ownerUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified administrator allowlist documents."
+    },
+    "/websites/{websiteId}": {
+      "schema": { "$ref": "#/entities/Website" },
+      "description": "Hosted website metadata, runtime config, SEO, and Powered by ROVAN preference."
+    },
+    "/deployments/{deploymentId}": {
+      "schema": { "$ref": "#/entities/Deployment" },
+      "description": "Deployment history records linked to websites."
+    },
+    "/domains/{domainId}": {
+      "schema": { "$ref": "#/entities/DomainMapping" },
+      "description": "Custom domain and ROVAN subdomain DNS mappings."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/OperationalSettings" },
+      "description": "Platform operational and cost-control settings."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Persistent platform configuration backup snapshots."
+    }
+  }
+}

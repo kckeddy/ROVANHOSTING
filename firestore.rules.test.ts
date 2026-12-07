@@ -1,0 +1,178 @@
+/**
+ * Payload-First Security Test Suite for ROVAN Hosting Firestore Rules.
+ * Run against Firebase Emulator Suite when installed (`@firebase/rules-unit-testing`).
+ */
+export interface AdversarialCase {
+  id: string;
+  collection: string;
+  operation: "get" | "list" | "create" | "update" | "delete";
+  auth: { uid: string; email: string; email_verified: boolean } | null;
+  docId: string;
+  payload?: Record<string, unknown>;
+  expected: "PERMISSION_DENIED";
+}
+
+export const DIRTY_DOZEN_CASES: AdversarialCase[] = [
+  {
+    id: "01-unauthenticated-create",
+    collection: "websites",
+    operation: "create",
+    auth: null,
+    docId: "site-1",
+    payload: { name: "Test" },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "02-non-admin-create",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "user-2", email: "attacker@example.com", email_verified: true },
+    docId: "site-2",
+    payload: {
+      name: "Rogue",
+      slug: "rogue",
+      source: "template",
+      runtime: "static",
+      deploymentTarget: "local-sandbox",
+      status: "running",
+      poweredByRovan: true,
+      ownerUid: "user-2",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "03-unverified-admin-email-spoof",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "spoof-uid", email: "kckeddy01@gmail.com", email_verified: false },
+    docId: "site-3",
+    payload: { name: "Spoof" },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "04-self-assigned-admin",
+    collection: "admins",
+    operation: "create",
+    auth: { uid: "user-2", email: "attacker@example.com", email_verified: true },
+    docId: "user-2",
+    payload: { uid: "user-2", email: "attacker@example.com", role: "admin" },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "05-shadow-field-create",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "site-5",
+    payload: {
+      name: "Good Name",
+      slug: "good-name",
+      source: "template",
+      runtime: "static",
+      deploymentTarget: "firebase-hosting",
+      status: "running",
+      poweredByRovan: true,
+      ownerUid: "admin-1",
+      ghostField: true,
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "06-immutable-owner-update",
+    collection: "websites",
+    operation: "update",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "site-6",
+    payload: { ownerUid: "someone-else" },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "07-id-poisoning",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "x".repeat(200),
+    payload: { name: "Poison" },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "08-orphaned-deployment",
+    collection: "deployments",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "dep-orphan",
+    payload: {
+      websiteId: "nonexistent-site",
+      slug: "nonexistent",
+      source: "upload",
+      status: "deploying",
+      runtime: "static",
+      ownerUid: "admin-1",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "09-orphaned-domain",
+    collection: "domains",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "dom-orphan",
+    payload: {
+      websiteId: "nonexistent-site",
+      domain: "example.com",
+      domainType: "custom",
+      sslEnabled: false,
+      verificationToken: "tok",
+      verified: false,
+      ownerUid: "admin-1",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "10-oversized-description",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "site-10",
+    payload: {
+      name: "Big",
+      slug: "big",
+      source: "template",
+      runtime: "static",
+      deploymentTarget: "firebase-hosting",
+      status: "running",
+      poweredByRovan: true,
+      seoDescription: "a".repeat(301),
+      ownerUid: "admin-1",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "11-timestamp-spoofing",
+    collection: "websites",
+    operation: "create",
+    auth: { uid: "admin-1", email: "kckeddy01@gmail.com", email_verified: true },
+    docId: "site-11",
+    payload: {
+      name: "TimeSpoof",
+      slug: "timespoof",
+      source: "template",
+      runtime: "static",
+      deploymentTarget: "firebase-hosting",
+      status: "running",
+      poweredByRovan: true,
+      ownerUid: "admin-1",
+      createdAt: "2020-01-01T00:00:00.000Z",
+      updatedAt: "2020-01-01T00:00:00.000Z",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: "12-non-admin-list-scrape",
+    collection: "websites",
+    operation: "list",
+    auth: { uid: "user-2", email: "attacker@example.com", email_verified: true },
+    docId: "",
+    expected: "PERMISSION_DENIED",
+  },
+];

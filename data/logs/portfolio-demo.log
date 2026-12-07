@@ -1,0 +1,5 @@
+[2026-12-03T13:04:11.750Z] Created static site files
+[2026-12-03T13:04:11.751Z] Static site enabled at /sites/portfolio-demo/
+[2026-12-03T14:15:51.442Z] Added custom domain mapping: demo-test.example.com
+[2026-12-03T14:15:51.456Z] DNS check for demo-test.example.com: No DNS records found yet for demo-test.example.com. Add CNAME -> 127.0.0.1 or TXT rovan-verify-cb5e37567ec8a29f at your DNS provider.
+[2026-12-03T14:15:51.460Z] Removed custom domain mapping: demo-test.example.com

@@ -1,0 +1,357 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'kckeddy01@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn()
+            && request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() <= 200
+        && data.email == 'kckeddy01@gmail.com'
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWebsite(data) {
+      return data.keys().hasAll([
+          'name', 'slug', 'source', 'runtime', 'deploymentTarget',
+          'status', 'poweredByRovan', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'legacyId', 'name', 'slug', 'source', 'sourceUrl', 'runtime',
+          'deploymentTarget', 'entry', 'staticDir', 'deployPath', 'storageUri',
+          'liveUrl', 'status', 'envVars', 'autoStart', 'publicIndexable',
+          'seoDescription', 'poweredByRovan', 'maxInstances', 'cpuLimit',
+          'memoryLimit', 'restartCount', 'lastDeployedAt', 'lastError',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalNumber(data, 'legacyId', 0, 100000000)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 48
+        && data.slug.matches('^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$')
+        && data.source in ['upload', 'git', 'template']
+        && isValidOptionalString(data, 'sourceUrl', 500)
+        && data.runtime in ['static', 'node', 'python']
+        && data.deploymentTarget in ['local-sandbox', 'firebase-hosting', 'cloud-run']
+        && isValidOptionalString(data, 'entry', 120)
+        && isValidOptionalString(data, 'staticDir', 120)
+        && isValidOptionalString(data, 'deployPath', 240)
+        && isValidOptionalString(data, 'storageUri', 400)
+        && isValidOptionalString(data, 'liveUrl', 400)
+        && data.status in ['running', 'stopped', 'deploying', 'error']
+        && (!('envVars' in data) || (data.envVars is map && data.envVars.size() <= 100))
+        && isValidOptionalBool(data, 'autoStart')
+        && isValidOptionalBool(data, 'publicIndexable')
+        && isValidOptionalString(data, 'seoDescription', 300)
+        && data.poweredByRovan is bool
+        && isValidOptionalNumber(data, 'maxInstances', 0, 100)
+        && isValidOptionalString(data, 'cpuLimit', 20)
+        && isValidOptionalString(data, 'memoryLimit', 20)
+        && isValidOptionalNumber(data, 'restartCount', 0, 1000000)
+        && isValidOptionalString(data, 'lastDeployedAt', 64)
+        && isValidOptionalString(data, 'lastError', 1000)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeployment(data) {
+      return data.keys().hasAll([
+          'websiteId', 'slug', 'source', 'status', 'runtime',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'legacyId', 'websiteId', 'slug', 'source', 'sourceUrl', 'status',
+          'runtime', 'entry', 'storageUri', 'liveUrl', 'errorMessage',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalNumber(data, 'legacyId', 0, 100000000)
+        && isValidId(data.websiteId)
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 48
+        && data.slug.matches('^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$')
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 32
+        && isValidOptionalString(data, 'sourceUrl', 500)
+        && data.status in ['deploying', 'success', 'error']
+        && data.runtime in ['static', 'node', 'python']
+        && isValidOptionalString(data, 'entry', 120)
+        && isValidOptionalString(data, 'storageUri', 400)
+        && isValidOptionalString(data, 'liveUrl', 400)
+        && isValidOptionalString(data, 'errorMessage', 1000)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDomainMapping(data) {
+      return data.keys().hasAll([
+          'websiteId', 'domain', 'domainType', 'sslEnabled',
+          'verificationToken', 'verified', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'websiteId', 'domain', 'domainType', 'sslEnabled',
+          'verificationToken', 'verified', 'verifiedAt', 'lastCheckMessage',
+          'routingProvider', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.websiteId)
+        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 253
+        && data.domainType in ['custom', 'rovan-subdomain']
+        && data.sslEnabled is bool
+        && data.verificationToken is string && data.verificationToken.size() <= 120
+        && data.verified is bool
+        && isValidOptionalString(data, 'verifiedAt', 64)
+        && isValidOptionalString(data, 'lastCheckMessage', 500)
+        && (!('routingProvider' in data) || data.routingProvider in ['firebase-hosting', 'cloud-run', 'cloudflare-proxy', 'origin-host'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOperationalSettings(data) {
+      return data.keys().hasAll([
+          'maxUploadMb', 'maxConcurrentDeploys', 'defaultMaxInstances',
+          'logRetentionDays', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'rovanRootDomain', 'gcpProjectId', 'gcsBucket', 'gcpRegion',
+          'customerRuntimeServiceAccount', 'maxUploadMb', 'maxConcurrentDeploys',
+          'defaultMaxInstances', 'defaultCpuLimit', 'defaultMemoryLimit',
+          'logRetentionDays', 'storageLifecycleDays', 'ownerUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalString(data, 'rovanRootDomain', 253)
+        && isValidOptionalString(data, 'gcpProjectId', 120)
+        && isValidOptionalString(data, 'gcsBucket', 120)
+        && isValidOptionalString(data, 'gcpRegion', 40)
+        && isValidOptionalString(data, 'customerRuntimeServiceAccount', 250)
+        && data.maxUploadMb is number && data.maxUploadMb >= 1 && data.maxUploadMb <= 250
+        && data.maxConcurrentDeploys is number && data.maxConcurrentDeploys >= 1 && data.maxConcurrentDeploys <= 10
+        && data.defaultMaxInstances is number && data.defaultMaxInstances >= 1 && data.defaultMaxInstances <= 20
+        && isValidOptionalString(data, 'defaultCpuLimit', 20)
+        && isValidOptionalString(data, 'defaultMemoryLimit', 20)
+        && data.logRetentionDays is number && data.logRetentionDays >= 1 && data.logRetentionDays <= 365
+        && isValidOptionalNumber(data, 'storageLifecycleDays', 1, 3650)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackupRecord(data) {
+      return data.keys().hasAll([
+          'label', 'websiteCount', 'domainCount', 'deploymentCount',
+          'ownerUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'label', 'websiteCount', 'domainCount', 'deploymentCount',
+          'storageUri', 'snapshotData', 'ownerUid', 'createdAt'
+        ])
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.websiteCount is number && data.websiteCount >= 0 && data.websiteCount <= 10000
+        && data.domainCount is number && data.domainCount >= 0 && data.domainCount <= 50000
+        && data.deploymentCount is number && data.deploymentCount >= 0 && data.deploymentCount <= 100000
+        && isValidOptionalString(data, 'storageUri', 400)
+        && (!('snapshotData' in data) || (data.snapshotData is map && data.snapshotData.size() <= 50))
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection probe document for startup verification
+    match /test/{docId} {
+      allow get: if isBootstrappedAdmin() && isValidId(docId);
+    }
+
+    // Admin registry (only bootstrapped admin email can write their own admin record)
+    match /admins/{userId} {
+      allow get: if isBootstrappedAdmin() && isValidId(userId) && userId == request.auth.uid;
+      allow create: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Hosted Websites
+    match /websites/{websiteId} {
+      allow get: if isAdmin() && isValidId(websiteId) && existing().ownerUid == request.auth.uid;
+      allow list: if isBootstrappedAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(websiteId)
+        && isValidWebsite(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(websiteId)
+        && isValidWebsite(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update runtime/deployment state & endpoints
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'source', 'sourceUrl', 'runtime', 'deploymentTarget', 'entry',
+            'staticDir', 'deployPath', 'storageUri', 'liveUrl', 'status',
+            'restartCount', 'lastDeployedAt', 'lastError', 'updatedAt'
+          ])
+          // Action: Update environment variables & resource limits
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'envVars', 'autoStart', 'maxInstances', 'cpuLimit', 'memoryLimit', 'updatedAt'
+          ])
+          // Action: Update SEO & Powered by ROVAN branding preference
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'publicIndexable', 'seoDescription', 'poweredByRovan', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin() && isValidId(websiteId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Deployment History
+    match /deployments/{deploymentId} {
+      allow get: if isAdmin() && isValidId(deploymentId) && existing().ownerUid == request.auth.uid;
+      allow list: if isBootstrappedAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(deploymentId)
+        && isValidDeployment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/websites/$(incoming().websiteId))
+        && get(/databases/$(database)/documents/websites/$(incoming().websiteId)).data.ownerUid == request.auth.uid;
+      allow update: if isAdmin()
+        && isValidId(deploymentId)
+        && isValidDeployment(incoming())
+        && existing().status == 'deploying'
+        && incoming().websiteId == existing().websiteId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'runtime', 'entry', 'storageUri', 'liveUrl', 'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(deploymentId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Domain Mappings
+    match /domains/{domainId} {
+      allow get: if isAdmin() && isValidId(domainId) && existing().ownerUid == request.auth.uid;
+      allow list: if isBootstrappedAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(domainId)
+        && isValidDomainMapping(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/websites/$(incoming().websiteId))
+        && get(/databases/$(database)/documents/websites/$(incoming().websiteId)).data.ownerUid == request.auth.uid;
+      allow update: if isAdmin()
+        && isValidId(domainId)
+        && isValidDomainMapping(incoming())
+        && incoming().domain == existing().domain
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update DNS verification status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sslEnabled', 'verified', 'verifiedAt', 'lastCheckMessage', 'routingProvider', 'updatedAt'
+          ])
+          // Action: Reassign domain to another owned website
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['websiteId', 'updatedAt'])
+            && exists(/databases/$(database)/documents/websites/$(incoming().websiteId))
+            && get(/databases/$(database)/documents/websites/$(incoming().websiteId)).data.ownerUid == request.auth.uid
+          )
+        );
+      allow delete: if isAdmin() && isValidId(domainId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Operational Settings
+    match /settings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId) && existing().ownerUid == request.auth.uid;
+      allow list: if isBootstrappedAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidOperationalSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidOperationalSettings(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'rovanRootDomain', 'gcpProjectId', 'gcsBucket', 'gcpRegion',
+          'customerRuntimeServiceAccount', 'maxUploadMb', 'maxConcurrentDeploys',
+          'defaultMaxInstances', 'defaultCpuLimit', 'defaultMemoryLimit',
+          'logRetentionDays', 'storageLifecycleDays', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Backups (immutable snapshots once written)
+    match /backups/{backupId} {
+      allow get: if isAdmin() && isValidId(backupId) && existing().ownerUid == request.auth.uid;
+      allow list: if isBootstrappedAdmin() && existing().ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && isValidId(backupId)
+        && isValidBackupRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(backupId) && existing().ownerUid == request.auth.uid;
+    }
+  }
+}
